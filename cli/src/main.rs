@@ -3,7 +3,7 @@
 //! ```text
 //! cas-lean verify BUNDLE [KEY ...]
 //! cas-lean keygen KEY ...
-//! cas-lean prove [--long] [--assume A,B,...] [--export FILE] [--project DIR]
+//! cas-lean prove [--long | --succinct] [--assume A,B,...] [--export FILE] [--project DIR]
 //!                [--work DIR] [--out DIR] MODULE THEOREM
 //! ```
 //!
@@ -83,7 +83,7 @@ const TOOLS: [(&str, fn()); 4] = [
 const USAGE: &str = "usage:
   cas-lean verify BUNDLE [KEY ...]
   cas-lean keygen KEY ...
-  cas-lean prove [--long] [--assume A,B,...] [--export FILE] [--project DIR]
+  cas-lean prove [--long | --succinct] [--assume A,B,...] [--export FILE] [--project DIR]
                  [--work DIR] [--out DIR] MODULE THEOREM
   cas-lean check [--natural DIR] PAPER.typ VOCABULARY";
 
@@ -433,6 +433,9 @@ const ENV: [(&str, &str); 8] = [
     ("MALLOC_TRIM_THRESHOLD_", "67108864"),
     ("MALLOC_ARENA_MAX", "2"),
 ];
+/// Below this many declarations in its cone, `prove` writes long evidence
+/// unless `--succinct` is given.
+const SMALL_CONE: usize = 1000;
 /// Common segments (the rare rules' leaves make one more).
 const SEGMENTS: &str = "8";
 const SLOTS: &str = "34";
@@ -482,6 +485,7 @@ fn prove(args: &[String]) -> Result<bool, String> {
     let mut out = PathBuf::from(".");
     let mut export: Option<PathBuf> = None;
     let mut long = false;
+    let mut succinct = false;
     let mut assumed: BTreeSet<String> = BTreeSet::new();
     let mut pos = Vec::new();
     let mut i = 0;
@@ -489,6 +493,10 @@ fn prove(args: &[String]) -> Result<bool, String> {
         match args[i].as_str() {
             "--long" => {
                 long = true;
+                i += 1;
+            }
+            "--succinct" => {
+                succinct = true;
                 i += 1;
             }
             "--assume" if i + 1 < args.len() => {
@@ -545,15 +553,28 @@ fn prove(args: &[String]) -> Result<bool, String> {
         }
         fs::rename(work.join("export.txt.part"), work.join("export.txt")).map_err(|e| e.to_string())?;
     }
-    if long {
-        let p = long_bundle(&r, &work.join("export.txt"), theorem, &assumed, &BTreeSet::new(), Vec::new(), &out)?;
-        return verify(&p.display().to_string(), &[]);
-    }
     // 2. The theorem's cone: every declaration it depends on.
-    if !have("cone.txt") {
+    if !long && !have("cone.txt") {
         r.say(&format!("the cone of {theorem}"));
         r.tool("cas-lean-closure", &work, &[&w("export.txt"), "-", "--out", &w("cone.txt.part"), theorem], &[], "closure.log")?;
         fs::rename(work.join("cone.txt.part"), work.join("cone.txt")).map_err(|e| e.to_string())?;
+    }
+    // A small cone takes long evidence unless --succinct: a succinct proof
+    // costs about an hour on four cores whatever the cone's size, while a
+    // small cone's derivations are a few MB and check in a second.
+    if !long && !succinct {
+        let n = fs::read_to_string(work.join("cone.txt")).map_err(|e| e.to_string())?.lines().count();
+        if n < SMALL_CONE {
+            r.say(&format!(
+                "a small cone ({n} declarations, under {SMALL_CONE}): long evidence, which checks in seconds; \
+                 --succinct proves it succinctly instead (about an hour on four cores)"
+            ));
+            long = true;
+        }
+    }
+    if long {
+        let p = long_bundle(&r, &work.join("export.txt"), theorem, &assumed, &BTreeSet::new(), Vec::new(), &out)?;
+        return verify(&p.display().to_string(), &[]);
     }
     // 3. Each declaration's derivation as rows, the inductive types' info,
     // and the numbers arithmetic reads.

@@ -78,20 +78,21 @@ lake build Tiny
 cas-lean prove --project . --work work --out out Tiny one_add_one
 ```
 
-Known issue (2026-12-03): a cone this small proves its first segment but
-stops in the segment of the rare rules' leaves ("slot 6 exceeded its 2^17
-row capacity"); large cones, such as the ones under "Results so far", are
-not affected. `--long` works for any size.
-
 `prove MODULE THEOREM` exports `MODULE` from the project, takes the
-theorem's cone, and proves it segment by segment. It writes `out/THEOREM.bundle`
-and the `vk-*.vk` files it uses, then verifies them. Intermediate files go to
-`--work`; a run that stops resumes from them. A large cone (thousands of
-declarations, Mathlib) takes tens of minutes to hours and several GB of
-memory.
+theorem's cone, and writes `out/THEOREM.bundle`, then verifies it.
 
-- `--long` writes only the long evidence (the derivations themselves),
-  checked natively in minutes, with no circuit.
+- A cone of fewer than 1,000 declarations gets long evidence: the
+  derivations themselves, checked natively. For 1 + 1 = 2 that takes 27 s
+  to prove, makes a 2.9 MB bundle, and verifies in 0.3 s.
+- A larger cone gets a succinct proof, made segment by segment, with the
+  `vk-*.vk` files it uses. A succinct proof costs about an hour on four
+  cores even for a tiny cone (each recursion node takes minutes), and tens
+  of minutes to hours and several GB of memory for thousands of declarations
+  (Mathlib). Intermediate files go to `--work`; a run that stops resumes from
+  them.
+
+- `--long` writes long evidence whatever the cone's size.
+- `--succinct` writes a succinct proof whatever the cone's size.
 - `--assume A,B` leaves the named declarations assumed instead of proved.
 - `--export FILE` uses an export made before instead of running Lean.
 
