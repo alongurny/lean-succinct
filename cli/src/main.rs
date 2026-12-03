@@ -676,9 +676,10 @@ fn prove(args: &[String]) -> Result<bool, String> {
                 .ok()
         })
         .ok_or("the first pass did not say how many segments there are")?;
-    let common: usize = SEGMENTS.parse().unwrap();
+    // The rare rules' segment is the last; a small cone has fewer common
+    // segments than SEGMENTS.
     for s in 0..total {
-        let nu = if s >= common { "18" } else { "17" };
+        let nu = if s + 1 == total { "18" } else { "17" };
         r.say(&format!("segment {} of {total}", s + 1));
         let log = run(&s.to_string(), nu, &format!("segment-{s}.log"))?;
         if let Some(l) = log.lines().find(|l| l.contains(" proved: leaves ")) {
