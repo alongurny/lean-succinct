@@ -26,13 +26,13 @@
 //! and run as child processes of it (one process per segment keeps each
 //! proof's memory its own).
 
-#[path = "../../lean/examples/lean_closure.rs"]
+#[path = "../../cas/lean/examples/lean_closure.rs"]
 mod lean_closure;
-#[path = "../../../flock/crates/flock-prover/examples/lean_cone.rs"]
+#[path = "../../flock/crates/flock-prover/examples/lean_cone.rs"]
 mod lean_cone;
-#[path = "../../lean/examples/lean_dump.rs"]
+#[path = "../../cas/lean/examples/lean_dump.rs"]
 mod lean_dump;
-#[path = "../../../flock/crates/flock-prover/examples/lean_tower.rs"]
+#[path = "../../flock/crates/flock-prover/examples/lean_tower.rs"]
 mod lean_tower;
 
 use std::path::{Path, PathBuf};
@@ -70,7 +70,7 @@ fn key_words(name: &str) -> [F128; 2] {
     [F128::new(w(0), 0), F128::new(w(8), 0)]
 }
 
-const EXPORT_LEAN: &str = include_str!("../../lean/measure/Export.lean");
+const EXPORT_LEAN: &str = include_str!("../../cas/lean/measure/Export.lean");
 
 /// The tools, by the name a child process is started under.
 const TOOLS: [(&str, fn()); 4] = [

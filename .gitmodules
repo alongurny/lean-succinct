@@ -1,0 +1,7 @@
+[submodule "cas"]
+	path = cas
+	url = ../cas.git
+[submodule "flock"]
+	path = flock
+	url = ../flock.git
+	branch = cas

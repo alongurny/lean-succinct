@@ -1,8 +1,8 @@
 # Lean bundles: a theorem with all its evidence in one file
 
 A **bundle** says what some theorems state and gives evidence for everything they rest on, so that
-anyone can check them with nothing but the file. Code: `lean/src/bundle.rs`; the command is
-`cas-lean` (`lean-cli/`).
+anyone can check them with nothing but the file. Code: `cas/lean/src/bundle.rs` (the cas submodule); the command is
+`cas-lean` (`cli/`).
 
 ## What it holds
 

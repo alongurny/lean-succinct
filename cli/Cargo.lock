@@ -61,6 +61,7 @@ name = "cas-lean-cli"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "blake3",
  "cas-lean",
  "flock-core",
  "flock-field",
@@ -272,6 +273,7 @@ dependencies = [
  "rayon",
  "serde",
  "sha2",
+ "zstd",
 ]
 
 [[package]]
