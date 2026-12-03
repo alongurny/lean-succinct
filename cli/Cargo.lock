@@ -273,6 +273,7 @@ dependencies = [
  "rayon",
  "serde",
  "sha2",
+ "sha3",
  "zstd",
 ]
 

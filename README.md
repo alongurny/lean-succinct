@@ -38,8 +38,65 @@ cd lean-zk/cli
 cargo build --release          # about 5 minutes; target/release/cas-lean
 ```
 
-x86_64 Linux. The prebuilt static binary and its installer stay on the
-`dist` branch of cas (`cli/install.sh`, `cli/build-dist.sh`).
+x86_64 Linux, a recent stable Rust (tested with 1.97). The prebuilt static
+binary and its installer stay on the `dist` branch of cas (`cli/install.sh`,
+`cli/build-dist.sh`).
+
+## Usage
+
+### Verify a proof
+
+A proof is a bundle (`THEOREM.bundle`) and the verification keys it names
+(`vk-<fingerprint>.vk`). Put them in one directory and run
+
+```sh
+cas-lean verify Shuffles.integer_absorption_implies_rational_absorption.bundle
+```
+
+`verify` looks for the keys next to the bundle; name them as further
+arguments to take them from elsewhere. It needs neither Lean nor the
+theorem's sources, and takes seconds. Ready-made bundles and keys are
+attached to the [releases](../../releases) of this repository (they are kept
+out of git, 64 MB and more).
+
+`cas-lean keygen vk-….vk` remakes a key from this source and says whether it
+is the same, so a key need not be trusted.
+
+### Prove a theorem
+
+`prove` needs Lean: install [elan](https://github.com/leanprover/elan), and
+have the theorem in a Lake project that builds (`lake build`). The proofs so
+far were made with Lean v4.34.1 and v4.35.0-rc4; any Lean 4 whose export
+format the checker reads should do. A one-file project:
+
+```sh
+mkdir tiny && cd tiny
+echo 'leanprover/lean4:v4.35.0-rc4' > lean-toolchain
+printf 'import Lake\nopen Lake DSL\npackage tiny\nlean_lib Tiny\n' > lakefile.lean
+echo 'theorem one_add_one : 1 + 1 = 2 := rfl' > Tiny.lean
+lake build Tiny
+cas-lean prove --project . --work work --out out Tiny one_add_one
+```
+
+Known issue (2026-12-03): a cone this small proves its first segment but
+stops in the segment of the rare rules' leaves ("slot 6 exceeded its 2^17
+row capacity"); large cones, such as the ones under "Results so far", are
+not affected. `--long` works for any size.
+
+`prove MODULE THEOREM` exports `MODULE` from the project, takes the
+theorem's cone, and proves it segment by segment. It writes `out/THEOREM.bundle`
+and the `vk-*.vk` files it uses, then verifies them. Intermediate files go to
+`--work`; a run that stops resumes from them. A large cone (thousands of
+declarations, Mathlib) takes tens of minutes to hours and several GB of
+memory.
+
+- `--long` writes only the long evidence (the derivations themselves),
+  checked natively in minutes, with no circuit.
+- `--assume A,B` leaves the named declarations assumed instead of proved.
+- `--export FILE` uses an export made before instead of running Lean.
+
+`cas-lean check [--natural DIR] PAPER.typ VOCABULARY` checks a Natural Lean
+paper straight from its Typst source (it needs a `natural_lean` checkout).
 
 ## Results so far
 

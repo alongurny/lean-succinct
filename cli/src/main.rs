@@ -84,7 +84,8 @@ const USAGE: &str = "usage:
   cas-lean verify BUNDLE [KEY ...]
   cas-lean keygen KEY ...
   cas-lean prove [--long] [--assume A,B,...] [--export FILE] [--project DIR]
-                 [--work DIR] [--out DIR] MODULE THEOREM";
+                 [--work DIR] [--out DIR] MODULE THEOREM
+  cas-lean check [--natural DIR] PAPER.typ VOCABULARY";
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
