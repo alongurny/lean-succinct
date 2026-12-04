@@ -85,8 +85,9 @@ theorem's cone, and writes `out/THEOREM.bundle`, then verifies it.
   derivations themselves, checked natively. For 1 + 1 = 2 that takes 27 s
   to prove, makes a 2.9 MB bundle, and verifies in 0.3 s.
 - A larger cone gets a succinct proof, made segment by segment, with the
-  `vk-*.vk` files it uses. A succinct proof costs about an hour on four
-  cores even for a tiny cone (each recursion node takes minutes), and tens
+  `vk-*.vk` files it uses. A succinct proof costs time even for a tiny
+  cone: `--succinct` on 1 + 1 = 2 takes 1 h 40 min on four cores (one
+  segment of four leaves, each proof about 10 minutes), and tens
   of minutes to hours and several GB of memory for thousands of declarations
   (Mathlib). Intermediate files go to `--work`; a run that stops resumes from
   them.

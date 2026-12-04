@@ -560,17 +560,20 @@ fn prove(args: &[String]) -> Result<bool, String> {
         fs::rename(work.join("cone.txt.part"), work.join("cone.txt")).map_err(|e| e.to_string())?;
     }
     // A small cone takes long evidence unless --succinct: a succinct proof
-    // costs about an hour on four cores whatever the cone's size, while a
+    // costs 1.5 hours or more on four cores whatever the cone's size, while a
     // small cone's derivations are a few MB and check in a second.
-    if !long && !succinct {
-        let n = fs::read_to_string(work.join("cone.txt")).map_err(|e| e.to_string())?.lines().count();
-        if n < SMALL_CONE {
-            r.say(&format!(
-                "a small cone ({n} declarations, under {SMALL_CONE}): long evidence, which checks in seconds; \
-                 --succinct proves it succinctly instead (about an hour on four cores)"
-            ));
-            long = true;
-        }
+    let n = if long {
+        0
+    } else {
+        fs::read_to_string(work.join("cone.txt")).map_err(|e| e.to_string())?.lines().count()
+    };
+    let small = !long && n < SMALL_CONE;
+    if small && !succinct {
+        r.say(&format!(
+            "a small cone ({n} declarations, under {SMALL_CONE}): long evidence, which checks in seconds; \
+             --succinct proves it succinctly instead (about 1.5 hours on four cores)"
+        ));
+        long = true;
     }
     if long {
         let p = long_bundle(&r, &work.join("export.txt"), theorem, &assumed, &BTreeSet::new(), Vec::new(), &out)?;
@@ -673,13 +676,16 @@ fn prove(args: &[String]) -> Result<bool, String> {
         fs::write(cone.join("asks.done"), "").map_err(|e| e.to_string())?;
     }
     // 7. The segments, one process each; the rare rules' leaves (the last
-    // segment) need the wider envelope.
+    // segment) need the wider envelope. A small cone is one segment of two
+    // leaf pairs or more, its rare rules in the common leaves.
+    let segments = if small { "1" } else { SEGMENTS };
+    let rare = if small { "0" } else { "3" };
     let run = |seg: &str, nu: &str, log: &str| {
         r.tool(
             "cas-lean-tower",
             &cone,
             &["run", &batches, ".", SLOTS, nu, "60", "31"],
-            &[("LEAN_SEGMENTS", SEGMENTS), ("LEAN_SEGMENT", seg)],
+            &[("LEAN_SEGMENTS", segments), ("LEAN_SEGMENT", seg), ("LEAN_RARE_SLOTS", rare)],
             log,
         )
     };
@@ -700,7 +706,7 @@ fn prove(args: &[String]) -> Result<bool, String> {
     // The rare rules' segment is the last; a small cone has fewer common
     // segments than SEGMENTS.
     for s in 0..total {
-        let nu = if s + 1 == total { "18" } else { "17" };
+        let nu = if s + 1 == total && !small { "18" } else { "17" };
         r.say(&format!("segment {} of {total}", s + 1));
         let log = run(&s.to_string(), nu, &format!("segment-{s}.log"))?;
         if let Some(l) = log.lines().find(|l| l.contains(" proved: leaves ")) {
@@ -713,7 +719,7 @@ fn prove(args: &[String]) -> Result<bool, String> {
         "cas-lean-tower",
         &cone,
         &["run", &batches, ".", SLOTS, "17", "60", "31"],
-        &[("LEAN_SEGMENTS", SEGMENTS)],
+        &[("LEAN_SEGMENTS", segments), ("LEAN_RARE_SLOTS", rare)],
         "join.log",
     )?;
     let bundle = join
