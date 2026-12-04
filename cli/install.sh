@@ -5,13 +5,13 @@
 #   curl -sSfL https://raw.githubusercontent.com/$REPO/dist/install.sh | sh -s -- --source
 #
 # The first downloads the prebuilt static binary from the `dist` branch and
-# checks its SHA-256; the second clones lean-zk with its cas and flock
+# checks its SHA-256; the second clones lean-succinct with its cas and flock
 # submodules and builds with cargo
 # (Rust needed; about 5 minutes). Both install to $PREFIX/bin (default
 # ~/.local/bin).
 set -eu
 REPO="${CAS_LEAN_REPO:-alongurny/cas}"           # holds the `dist` branch
-SOURCE_REPO="${CAS_LEAN_SOURCE_REPO:-alongurny/lean-zk}"
+SOURCE_REPO="${CAS_LEAN_SOURCE_REPO:-alongurny/lean-succinct}"
 PREFIX="${PREFIX:-$HOME/.local}"
 BIN="$PREFIX/bin"
 mode=binary
@@ -37,9 +37,9 @@ if [ "$mode" = binary ]; then
   fi
 else
   command -v cargo >/dev/null || { echo "cas-lean: --source needs Rust (https://rustup.rs)" >&2; exit 1; }
-  git clone -q --recurse-submodules "https://github.com/$SOURCE_REPO.git" "$tmp/lean-zk"
-  cargo build --release --manifest-path "$tmp/lean-zk/cli/Cargo.toml"
-  cp "$tmp/lean-zk/cli/target/release/cas-lean" "$tmp/cas-lean"
+  git clone -q --recurse-submodules "https://github.com/$SOURCE_REPO.git" "$tmp/lean-succinct"
+  cargo build --release --manifest-path "$tmp/lean-succinct/cli/Cargo.toml"
+  cp "$tmp/lean-succinct/cli/target/release/cas-lean" "$tmp/cas-lean"
 fi
 install -m 755 "$tmp/cas-lean" "$BIN/cas-lean"
 echo "installed $BIN/cas-lean ($("$BIN/cas-lean" --version))"

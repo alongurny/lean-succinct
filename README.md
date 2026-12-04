@@ -1,4 +1,4 @@
-# lean-zk
+# lean-succinct
 
 Succinct proofs that Lean 4 theorems check. A prover runs Lean's kernel once,
 writes down the derivation it found as tables of local rules, and proves in a
@@ -7,8 +7,8 @@ everything it rests on (its *cone*). Anyone can then check the theorem from a
 small file, without Lean, Mathlib or the proof terms.
 
 The proofs are succinct, not hiding: the derivations and the cited lemmas are
-public (decided 2026-11-13, "prove only, hide nothing"). "zk" here names the
-proving stack, not zero knowledge.
+public (decided 2026-11-13, "prove only, hide nothing"), so nothing here is
+zero-knowledge. The repository was called lean-zk until 2026-12-04.
 
 ## What is where
 
@@ -34,7 +34,7 @@ cloning.
 
 ```sh
 git clone --recurse-submodules <this repository>
-cd lean-zk/cli
+cd lean-succinct/cli
 cargo build --release          # about 5 minutes; target/release/cas-lean
 ```
 
