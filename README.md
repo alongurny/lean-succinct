@@ -85,15 +85,17 @@ theorem's cone, and writes `out/THEOREM.bundle`, then verifies it.
   derivations themselves, checked natively. For 1 + 1 = 2 that takes 27 s
   to prove, makes a 2.9 MB bundle, and verifies in 0.3 s.
 - A larger cone gets a succinct proof, made segment by segment, with the
-  `vk-*.vk` files it uses. A succinct proof costs time even for a tiny
-  cone: `--succinct` on 1 + 1 = 2 takes 1 h 40 min on four cores (one
-  segment of four leaves, each proof about 10 minutes), and tens
-  of minutes to hours and several GB of memory for thousands of declarations
-  (Mathlib). Intermediate files go to `--work`; a run that stops resumes from
-  them.
+  `vk-*.vk` files it uses: tens of minutes to hours and several GB of
+  memory for thousands of declarations (Mathlib), each leaf and recursion
+  node about 10 minutes on four cores. Intermediate files go to `--work`; a
+  run that stops resumes from them.
 
 - `--long` writes long evidence whatever the cone's size.
-- `--succinct` writes a succinct proof whatever the cone's size.
+- `--succinct` writes a proof by the circuit whatever the cone's size. A
+  small cone is then proved *flat*: its chunks fill one leaf or two, each
+  proved and checked on its own with no recursion tower and no keys. For
+  1 + 1 = 2 that takes 21 minutes on four cores (one leaf of 56 chunks),
+  makes a 3.5 MB bundle, and verifies in about 40 s.
 - `--assume A,B` leaves the named declarations assumed instead of proved.
 - `--export FILE` uses an export made before instead of running Lean.
 

@@ -348,12 +348,18 @@ fn bound_to_text(
 }
 
 fn say_succinct(b: &LeanBundle, v: &LeanVerified) {
-    println!("          {} segment proofs over {} leaves", v.segments, v.leaves);
+    if b.flat.is_some() {
+        println!("          flat: {} leaf proofs, each checked here (no keys)", v.leaves);
+    } else {
+        println!("          {} segment proofs over {} leaves", v.segments, v.leaves);
+    }
     println!("          statement sha3-256:{} ({} declarations checked)", hex(&v.statement), b.statement.keys.len());
     for (f, _) in &v.vks {
         println!("          key sha3-256:{}", hex(f));
     }
-    println!("          (keys are trusted by fingerprint; `cas-lean keygen KEY` makes one again from this program)");
+    if !v.vks.is_empty() {
+        println!("          (keys are trusted by fingerprint; `cas-lean keygen KEY` makes one again from this program)");
+    }
 }
 
 /// Verifies a succinct proof (a flock Lean bundle) against its keys: those
@@ -560,7 +566,7 @@ fn prove(args: &[String]) -> Result<bool, String> {
         fs::rename(work.join("cone.txt.part"), work.join("cone.txt")).map_err(|e| e.to_string())?;
     }
     // A small cone takes long evidence unless --succinct: a succinct proof
-    // costs 1.5 hours or more on four cores whatever the cone's size, while a
+    // costs 20 minutes or more on four cores whatever the cone's size, while a
     // small cone's derivations are a few MB and check in a second.
     let n = if long {
         0
@@ -571,7 +577,7 @@ fn prove(args: &[String]) -> Result<bool, String> {
     if small && !succinct {
         r.say(&format!(
             "a small cone ({n} declarations, under {SMALL_CONE}): long evidence, which checks in seconds; \
-             --succinct proves it succinctly instead (about 1.5 hours on four cores)"
+             --succinct proves it by the circuit instead (flat, about 20 minutes on four cores)"
         ));
         long = true;
     }
@@ -675,57 +681,80 @@ fn prove(args: &[String]) -> Result<bool, String> {
         r.tool("cas-lean-tower", &cone, &["shared", &batches, "."], &[], "shared.log")?;
         fs::write(cone.join("asks.done"), "").map_err(|e| e.to_string())?;
     }
-    // 7. The segments, one process each; the rare rules' leaves (the last
-    // segment) need the wider envelope. A small cone is one segment of two
-    // leaf pairs or more, its rare rules in the common leaves.
-    let segments = if small { "1" } else { SEGMENTS };
-    let rare = if small { "0" } else { "3" };
-    let run = |seg: &str, nu: &str, log: &str| {
-        r.tool(
+    // 7. A small cone is proved flat: its leaves (one slot for each of its
+    // chunks, so a leaf or two) proved one by one and checked natively,
+    // without the recursion tower's nodes.
+    let bundle = if small {
+        let census = fs::read_to_string(cone.join("census.tsv")).map_err(|e| e.to_string())?;
+        let chunks: usize = census
+            .lines()
+            .skip(1)
+            .flat_map(|l| l.split('\t'))
+            .filter_map(|x| x.parse::<usize>().ok())
+            .sum();
+        let slots = chunks.max(1).to_string();
+        r.say(&format!("{chunks} chunks, proved flat"));
+        let log = r.tool(
             "cas-lean-tower",
             &cone,
-            &["run", &batches, ".", SLOTS, nu, "60", "31"],
-            &[("LEAN_SEGMENTS", segments), ("LEAN_SEGMENT", seg), ("LEAN_RARE_SLOTS", rare)],
-            log,
-        )
-    };
-    r.say("leaves committed (first pass)");
-    let first = run("4294967295", "17", "first-pass.log")?;
-    let total: usize = first
-        .lines()
-        .find_map(|l| {
-            // "k of n segments proved", or, every segment already proved,
-            // the join's "THE CONE in n proofs".
-            l.strip_suffix(" segments proved")
-                .and_then(|x| x.split(" of ").nth(1))
-                .or_else(|| l.strip_prefix("THE CONE in ")?.split(' ').next())?
-                .parse()
-                .ok()
-        })
-        .ok_or("the first pass did not say how many segments there are")?;
-    // The rare rules' segment is the last; a small cone has fewer common
-    // segments than SEGMENTS.
-    for s in 0..total {
-        let nu = if s + 1 == total && !small { "18" } else { "17" };
-        r.say(&format!("segment {} of {total}", s + 1));
-        let log = run(&s.to_string(), nu, &format!("segment-{s}.log"))?;
-        if let Some(l) = log.lines().find(|l| l.contains(" proved: leaves ")) {
+            &["run", &batches, ".", &slots, "17", "60", "31"],
+            &[("LEAN_FLAT", "1"), ("LEAN_RARE_SLOTS", "0")],
+            "flat.log",
+        )?;
+        if let Some(l) = log.lines().find(|l| l.starts_with("THE CONE flat")) {
             r.say(l);
         }
-    }
-    // 8. The join: the bus balanced over all segments, and the bundle.
-    r.say("the join");
-    let join = r.tool(
-        "cas-lean-tower",
-        &cone,
-        &["run", &batches, ".", SLOTS, "17", "60", "31"],
-        &[("LEAN_SEGMENTS", segments), ("LEAN_RARE_SLOTS", rare)],
-        "join.log",
-    )?;
-    let bundle = join
-        .lines()
-        .find_map(|l| l.strip_prefix("bundle ")?.split(':').next())
-        .ok_or("the join wrote no bundle")?;
+        log.lines()
+            .find_map(|l| Some(l.strip_prefix("bundle ")?.split(':').next()?.to_string()))
+            .ok_or("the flat run wrote no bundle")?
+    } else {
+        // The segments, one process each; the rare rules' leaves (the last
+        // segment) need the wider envelope.
+        let run = |seg: &str, nu: &str, log: &str| {
+            r.tool(
+                "cas-lean-tower",
+                &cone,
+                &["run", &batches, ".", SLOTS, nu, "60", "31"],
+                &[("LEAN_SEGMENTS", SEGMENTS), ("LEAN_SEGMENT", seg)],
+                log,
+            )
+        };
+        r.say("leaves committed (first pass)");
+        let first = run("4294967295", "17", "first-pass.log")?;
+        let total: usize = first
+            .lines()
+            .find_map(|l| {
+                // "k of n segments proved", or, every segment already proved,
+                // the join's "THE CONE in n proofs".
+                l.strip_suffix(" segments proved")
+                    .and_then(|x| x.split(" of ").nth(1))
+                    .or_else(|| l.strip_prefix("THE CONE in ")?.split(' ').next())?
+                    .parse()
+                    .ok()
+            })
+            .ok_or("the first pass did not say how many segments there are")?;
+        // The rare rules' segment is the last.
+        for s in 0..total {
+            let nu = if s + 1 == total { "18" } else { "17" };
+            r.say(&format!("segment {} of {total}", s + 1));
+            let log = run(&s.to_string(), nu, &format!("segment-{s}.log"))?;
+            if let Some(l) = log.lines().find(|l| l.contains(" proved: leaves ")) {
+                r.say(l);
+            }
+        }
+        // 8. The join: the bus balanced over all segments, and the bundle.
+        r.say("the join");
+        let join = r.tool(
+            "cas-lean-tower",
+            &cone,
+            &["run", &batches, ".", SLOTS, "17", "60", "31"],
+            &[("LEAN_SEGMENTS", SEGMENTS)],
+            "join.log",
+        )?;
+        join.lines()
+            .find_map(|l| Some(l.strip_prefix("bundle ")?.split(':').next()?.to_string()))
+            .ok_or("the join wrote no bundle")?
+    };
     let bundle = cone.join(bundle);
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let short_bytes = fs::read(&bundle).map_err(|e| e.to_string())?;
